@@ -8,7 +8,7 @@
     "dev": "npm run build && wrangler dev --local",
     "deploy": "npm run build && wrangler deploy",
     "check": "tsc -p worker/tsconfig.json",
-    "test": "node tests/multiplayer.mjs && node tests/actions.mjs"
+    "test": "node tests/multiplayer.mjs && node tests/actions.mjs && node tests/ship.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

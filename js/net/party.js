@@ -3,7 +3,7 @@
 //   Mitspieler → Gastgeber: hi {v,name,type} · me {name,type,side} · in · out · c … (Lage)
 //   Gastgeber → Mitspieler: lobby {players,options,running} · start Zustand · stop · no Text · u … (Lage)
 import { Emitter } from '../core/emitter.js';
-import { cleanName, cleanType, worldMark } from './codec.js';
+import { cleanName, cleanPaint, cleanType, worldMark } from './codec.js';
 import { HostSession } from './hostSession.js';
 import { RemoteSession } from './remoteSession.js';
 import { ClientRoom, HostRoom } from './room.js';
@@ -27,7 +27,7 @@ export class Party extends Emitter {
     this.busy = null;            // 'host' | 'join' während des Verbindungsaufbaus
     this.room = null;
     this.players = [];           // [{ id, name, type, side }], Gastgeber zuerst; side zählt nur gegeneinander
-    this.options = null;         // { mode: 'zusammen' | 'gegen', level, mood }
+    this.options = null;         // { mode: 'zusammen' | 'gegen' | 'schiff', level, mood }
     this.running = false;
     this.session = null;
   }
@@ -45,7 +45,7 @@ export class Party extends Emitter {
     const room = await this._connect('host', () => HostRoom.create());
     if (!room) return;
     this.options = { ...options };
-    this.players = [{ id: 0, name: cleanName(me.name), type: cleanType(me.type), side: 0 }];
+    this.players = [{ id: 0, name: cleanName(me.name), type: cleanType(me.type), paint: cleanPaint(me.paint), side: 0 }];
     room.on('close', ({ id }) => this._gone(id));
     room.on('message', ({ id, msg }) => this._fromClient(id, msg));
     this.emit('change');
@@ -55,7 +55,7 @@ export class Party extends Emitter {
     const room = await this._connect('join', () => ClientRoom.join(code));
     if (!room) return;
     room.on('message', ({ msg }) => this._fromHost(msg));
-    room.send(['hi', { v: worldMark(), name: me.name, type: me.type }]);
+    room.send(['hi', { v: worldMark(), name: me.name, type: me.type, paint: me.paint }]);
     this.emit('change');
   }
 
@@ -138,7 +138,7 @@ export class Party extends Emitter {
     if (!p) {
       // Neue kommen auf die schwächer besetzte Seite
       const n = [0, 1].map((s) => this.players.filter((q) => q.side === s).length);
-      p = { id, name: '', type: 'segler', side: n[1] < n[0] ? 1 : 0 };
+      p = { id, name: '', type: 'segler', paint: '', side: n[1] < n[0] ? 1 : 0 };
       this.players.push(p);
     }
     if (data.name !== undefined || !p.name) {
@@ -148,6 +148,7 @@ export class Party extends Emitter {
       p.name = wish;
     }
     if (data.type !== undefined) p.type = cleanType(data.type);
+    if (data.paint !== undefined) p.paint = cleanPaint(data.paint);
     if (data.side === 0 || data.side === 1) p.side = data.side;
     this._share();
   }
@@ -168,7 +169,7 @@ export class Party extends Emitter {
         setTimeout(() => this.room?.kick(id), 600);
         return;
       }
-      this._person(id, { name: data.name ?? '', type: data.type });
+      this._person(id, { name: data.name ?? '', type: data.type, paint: data.paint });
       this._admit(id);
     } else if (!known) return;
     else if (type === 'me' && data && typeof data === 'object') this._person(id, data);
@@ -185,8 +186,8 @@ export class Party extends Emitter {
 
   /** Nimmt jemanden in das laufende Gefecht auf. */
   _admit(id) {
-    const { name, type, side } = this.players.find((p) => p.id === id);
-    if (this.running && this.session?.add(id, name, type, this.options.mode === 'gegen' ? side : 0)) this._sendStart(id);
+    const { name, type, side, paint } = this.players.find((p) => p.id === id);
+    if (this.running && this.session?.add(id, name, type, this.options.mode === 'gegen' ? side : 0, paint)) this._sendStart(id);
   }
 
   _sendStart(id) {
@@ -196,13 +197,13 @@ export class Party extends Emitter {
   /** Verteilt die Menschen auf die Plätze: zusammen alle bei den Wolkenrittern, sonst nach Seite. */
   seats() {
     const next = [0, 5];
-    return this.players.map(({ id, name, type, side }) => ({ id, name, type, slot: next[this.options.mode === 'gegen' ? side : 0]++ }));
+    return this.players.map(({ id, name, type, side, paint }) => ({ id, name, type, paint, slot: next[this.options.mode === 'gegen' ? side : 0]++ }));
   }
 
   /** Startet ein Gefecht für alle im Raum. */
   launch() {
     const seats = this.seats(), { mode, level, mood } = this.options, { room } = this;
-    const battle = new WR.Battle({ level, duel: mode === 'gegen', people: seats, me: seats[0].slot });
+    const battle = new WR.Battle({ level, duel: mode === 'gegen', schiff: mode === 'schiff', sturm: mood === 'gewitter', people: seats, me: seats[0].slot });
     this.running = true;
     this.session = new HostSession(battle, seats.slice(1), (id, text) => room.sendText(id, text), { mood });
     for (const id of this.session.peers.keys()) this._sendStart(id);

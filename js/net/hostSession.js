@@ -1,7 +1,7 @@
 // Sitzung des Gastgebers: rechnet das maßgebliche Gefecht, führt die Flugzeuge der Mitspieler nach und verteilt
 // Lagemeldungen (etwa 10 je Sekunde) und Ereignisse. Mitspieler melden die Lage ihrer Maschine und stellen Anfragen;
 // über Schaden, Abschüsse, Punkte, KI-Piloten und Wiedereinstieg entscheidet allein dieser Rechner.
-import { cleanType, packChute, packDamage, packPlane, packStats, packVec, unpackPlane } from './codec.js';
+import { cleanPaint, cleanType, packChute, packDamage, packPlane, packStats, packVec, unpackPlane } from './codec.js';
 import { NetClock, Track } from './puppet.js';
 
 const { WR } = globalThis;
@@ -60,12 +60,12 @@ export class HostSession {
   // ---------------------------------------------------------------- Teilnehmer
 
   /** Nimmt jemanden in das laufende Gefecht auf; dafür macht ein KI-Pilot Platz. */
-  add(id, name, type, team) {
+  add(id, name, type, team, paint) {
     const { b } = this;
     if (b.over || this.peers.has(id)) return false;
     const plane = b.planes.find((p) => p.team === team && !p.isPlayer) || b.planes.find((p) => !p.isPlayer);
     if (!plane) return false;
-    b.adopt(plane, name, cleanType(type));
+    b.adopt(plane, name, cleanType(type), cleanPaint(paint));
     this._distribute();                       // die anderen erfahren es sofort, der Neue bekommt den Gesamtzustand
     this.peers.set(id, new Peer(this, id, plane));
     return true;
@@ -83,10 +83,11 @@ export class HostSession {
   /** Vollständiger Zustand für einen Mitspieler, der gerade beitritt. */
   snapshot(id) {
     const { b } = this;
-    const { level, time, goal, duel } = b.o;
+    const { level, time, goal, duel, schiff, sturm } = b.o, S = b.ship;
     return {
-      scene: this.scene, options: { level, time, goal, duel }, you: this.peers.get(id).plane.slot, t: b.t, left: b.left, score: b.score,
-      planes: b.planes.map((p) => [p.type, p.name, p.isPlayer ? 1 : 0, p.gen, p.alive ? 1 : 0, packPlane(p, this._spotted(p)), packDamage(p), packStats(p)]),
+      scene: this.scene, options: { level, time, goal, duel, schiff, sturm }, you: this.peers.get(id).plane.slot, t: b.t, left: b.left, score: b.score,
+      planes: b.planes.map((p) => [p.type, p.name, p.isPlayer ? 1 : 0, p.gen, p.alive ? 1 : 0, packPlane(p, this._spotted(p)), packDamage(p), packStats(p), p.paint || '']),
+      ship: S ? { phase: S.phase, t2: S.t2, t3: S.t3, parts: S.pack() } : null,
       chutes: b.chutes.map(packChute),
     };
   }
@@ -109,13 +110,24 @@ export class HostSession {
       this.origin = null;
       return;
     }
+    if (type === 'ship') {
+      const [k, amount, off] = q, S = b.ship, part = S?.parts[k];
+      if (!part?.alive || p.team !== 0 || !(amount > 0) || !Array.isArray(off) || !off.every(Number.isFinite)) return;
+      if (p.pos.distanceTo(part.pos) > HIT_RANGE || peer.ammo < 1) return;
+      peer.ammo--;
+      this.origin = peer;
+      const [x, y, z] = off.map((v) => WR.clamp(v, -12, 12));
+      b.landShip(part, Math.min(amount, p.spec.guns.dmg * 1.1), part.pos.clone().add({ x, y, z }), { by: p });
+      this.origin = null;
+      return;
+    }
     if (type === 'spawn') {
       if (p.alive || b.over || b.t - (peer.lostAt ?? -9) < REENTER) return;
       b.respawnPlane(p, cleanType(q[0]));
       return;
     }
     if (type === 'radio') {
-      if (p.alive) b.ask(p, b.planes[q[0]]?.team === p.team ? null : b.planes[q[0]]);
+      if (p.alive) { const aim = Number.isInteger(q[0]) ? b.unit(q[0]) : null; b.ask(p, !aim || aim.team === p.team || aim === b.ship ? null : aim); }
       return;
     }
     if (!fresh || !p.alive) return;
@@ -165,8 +177,13 @@ export class HostSession {
       if (p.net) { p.net.track.clear(); p.net.ammo = 10; }
       push(['spawn', p.slot, p.type, p.gen, packPlane(p)], { soon: true });
     });
+    b.on('shiphit', (part, at, x) => { if (part) push(['ship', 'hit', part.i, x.by.slot, packVec(at.clone().sub(part.pos))], { skip: this.origin }); });
+    b.on('part', (part, by) => push(['ship', 'part', part.i, by ? by.slot : -1], { soon: true }));
+    b.on('phase', (n) => push(['ship', 'phase', n, n === 2 ? b.ship.t2 : b.ship.t3], { soon: true }));
+    b.on('flak', (pos) => push(['flak', packVec(pos)], { soon: true }));
+    b.on('bolt', (from, to, p) => push(['bolt', packVec(from), packVec(to), p ? p.slot : -1], { soon: true }));
     b.on('radio', (p, text) => push(['radio', p.slot, text], { team: p.team }));
-    b.on('roster', (p) => push(['roster', p.slot, p.name, p.isPlayer ? 1 : 0], { soon: true }));
+    b.on('roster', (p) => push(['roster', p.slot, p.name, p.isPlayer ? 1 : 0, p.paint || ''], { soon: true }));
     b.on('over', () => push(['over'], { soon: true }));
   }
 
@@ -214,8 +231,9 @@ export class HostSession {
       if (news(`d${p.slot}`, schaden)) damage.push(schaden);
       if (news(`s${p.slot}`, bilanz)) stats.push(bilanz);
     }
+    const lage = b.ship ? b.ship.pack() : 0, ship = lage && news('ship', lage) ? lage : 0;
     const table = [Math.ceil(b.left * 2) / 2, ...b.score];
-    const shared = JSON.stringify([Math.round(b.t * 1000) / 1000, planes, damage, stats, news('table', table) ? table : 0]).slice(1, -1);
+    const shared = JSON.stringify([Math.round(b.t * 1000) / 1000, planes, damage, stats, news('table', table) ? table : 0, ship]).slice(1, -1);
     for (const p of this.peers.values()) {
       const own = events.filter((e) => e.skip !== p && (e.team === null || e.team === p.plane.team)).map((e) => e.item);
       this.sendText(p.id, `["u",${shared},${JSON.stringify(own)}]`);

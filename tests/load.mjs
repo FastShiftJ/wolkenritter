@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-for (const f of ['three.min', 'core', 'world', 'flight', 'ai', 'battle']) vm.runInThisContext(readFileSync(join(ROOT, 'js', `${f}.js`), 'utf8'), { filename: f });
+for (const f of ['three.min', 'core', 'world', 'flight', 'ai', 'ship', 'battle']) vm.runInThisContext(readFileSync(join(ROOT, 'js', `${f}.js`), 'utf8'), { filename: f });
 for (const I of WR.ISLANDS) WR.buildIsland(I);
 WR.buildClouds();
 export const { HostSession } = await import('../js/net/hostSession.js');

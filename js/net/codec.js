@@ -2,12 +2,12 @@
 const { WR, THREE } = globalThis;
 
 /** Muss bei Gastgeber und Mitspielern gleich sein. Bei jeder Änderung am Protokoll erhöhen. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** Kennung des Spielstands: Protokoll, Landschaft, Wolken und Flugzeugdaten müssen übereinstimmen. */
 export function worldMark() {
   let h = 7;
-  for (const ch of JSON.stringify([WR.TYPES, WR.ZONES, WR.ARENA])) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  for (const ch of JSON.stringify([WR.TYPES, WR.ZONES, WR.ARENA, WR.SHIP.PARTS, WR.SHIP.KIND])) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return [PROTOCOL, WR.ISLANDS.length, WR.CLOUDS.length, (h >>> 0).toString(36)].join('.');
 }
 
@@ -60,4 +60,5 @@ export function unpackChute([slot, pos, vel, t, open, down, sway], planes) {
 
 /** Spielernamen kommen aus dem Netz: Steuerzeichen und Klammern entfernen, Länge begrenzen. */
 export const cleanName = (n) => String(n ?? '').replace(/[\p{C}<>&"]/gu, '').trim().slice(0, 14) || 'Pilot';
+export const cleanPaint = (k) => (typeof k === 'string' && /^[a-z]{0,12}$/.test(k) ? k : '');
 export const cleanType = (t) => (typeof t === 'string' && Object.hasOwn(WR.TYPES, t) ? t : 'segler');

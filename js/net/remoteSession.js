@@ -10,7 +10,7 @@ const RETRY = 1.2;               // Sekunden, nach denen eine unbeantwortete Anf
 
 class RemoteBattle extends WR.Battle {
   constructor(snap) {
-    const people = snap.planes.map(([type, name, human], slot) => ({ slot, name, type, human })).filter((h) => h.human);
+    const people = snap.planes.map(([type, name, human, , , , , , paint], slot) => ({ slot, name, type, human, paint })).filter((h) => h.human);
     super({ ...snap.options, people, me: snap.you });
     this.acts = [];
     this.urgent = false;
@@ -39,6 +39,12 @@ class RemoteBattle extends WR.Battle {
       p.net = p.track;                                   // nachgeführt: Geschosse nur zum Ansehen
     });
     this.chutes = snap.chutes.map((c) => unpackChute(c, this.planes));
+    if (this.ship && snap.ship) {
+      const { parts, ...rest } = snap.ship;
+      this.ship.unpack(parts);
+      Object.assign(this.ship, rest);
+      this.ship.pose(this.t);
+    }
   }
 
   _place(p, s) {
@@ -91,6 +97,11 @@ class RemoteBattle extends WR.Battle {
     this.emit('hit', p, part, at, x);
   }
 
+  landShip(part, amount, at, x) {
+    if (part) this.tell('ship', part.i, Math.round(amount * 100) / 100, packVec(at.clone().sub(part.pos)));
+    this.emit('shiphit', part, at, x);
+  }
+
   radio() {}
 
   kill() {}
@@ -99,7 +110,8 @@ class RemoteBattle extends WR.Battle {
 
   // ---------------------------------------------------------------- Zustand vom Gastgeber
 
-  receive([, t, planes, damage, stats, table, events]) {
+  receive([, t, planes, damage, stats, table, ship, events]) {
+    if (ship && this.ship) this.ship.unpack(ship);
     this.clock.receive(t);
     for (const [slot, gen, ...state] of planes) {
       const p = this.planes[slot], s = unpackPlane(state);
@@ -120,13 +132,16 @@ class RemoteBattle extends WR.Battle {
   }
 
   _apply([type, slot, ...q]) {
+    if (type === 'flak') { this.emit('flak', new THREE.Vector3(...slot)); return; }
+    if (type === 'bolt') { this.emit('bolt', new THREE.Vector3(...slot), new THREE.Vector3(...q[0]), this.planes[q[1]] || null); return; }
+    if (type === 'ship') { this._ship(slot, ...q); return; }
     const p = this.planes[slot], me = this.player;
     switch (type) {
       case 'hit': {
         const [part, by, off] = q;
         const at = p.pos.clone().add(new THREE.Vector3(...off));
         if (this.planes[by] === me && p === me) return;
-        this.emit('hit', p, part, at, { by: this.planes[by] });
+        this.emit('hit', p, part, at, { by: this.unit(by) || p });
         break;
       }
       case 'break':
@@ -148,7 +163,7 @@ class RemoteBattle extends WR.Battle {
         p.alive = false;
         p.ctl.fire = p.firing = p.auto = false;
         p.how = how;
-        p.killer = this.planes[by] || null;
+        p.killer = this.unit(by);
         p.wreck = p.down ? false : wreck || false;
         if (p.wreck) {
           p.dmg.engine = 0;
@@ -177,6 +192,7 @@ class RemoteBattle extends WR.Battle {
       case 'roster':
         p.name = q[0];
         p.isPlayer = !!q[1];
+        p.paint = q[2] || '';
         this.emit('roster', p);
         break;
       case 'over':
@@ -187,12 +203,22 @@ class RemoteBattle extends WR.Battle {
     }
   }
 
+  /** Ereignisse am Luftschiff */
+  _ship(what, k, x, off) {
+    const S = this.ship;
+    if (!S) return;
+    if (what === 'hit') this.emit('shiphit', S.parts[k], S.parts[k].pos.clone().add(new THREE.Vector3(...off)), { by: this.unit(x) || S });
+    else if (what === 'part') { S.parts[k].hp = 0; this.emit('part', S.parts[k], this.unit(x)); }
+    else if (what === 'phase' && k > S.phase) S.enter(k, x);
+  }
+
   // ---------------------------------------------------------------- Ein Schritt
 
   step(dt) {
     this.time = (this.time || 0) + dt;
     this.t = Math.max(this.t, this.clock.advance(dt));
     if (!this.over) this.left = Math.max(0, this.left - dt);
+    if (this.ship) { this.ship.pose(this.t); if (this.ship.alive && !this.over) this.ship.fire(dt, true); }
     for (const p of this.planes) {
       if (p === this.player) { this._own(p, dt); continue; }
       if (!p.alive && !p.wreck) continue;
@@ -219,11 +245,12 @@ class RemoteBattle extends WR.Battle {
     if ((!p.alive && !p.wreck) || p.down) return;
     if (p.alive && p.auto) this.pilot(p, dt);
     p.inCloud = WR.cloudAt(p.pos);
+    if (this.o.sturm) { this.gusts(p); p.charge = p.alive ? WR.clamp(p.charge + (p.inCloud > 0.4 ? dt / 9 : -dt / 3), 0, 1) : 0; }
     const n = Math.max(1, Math.ceil(dt / 0.012));
     for (let i = 0; i < n; i++) p.step(dt / n);
     const g = WR.surfaceAt(p.pos.x, p.pos.z);
-    if (p.pos.y < g + 1.6) {
-      this.emit('crash', p, g > 0.5);
+    if (p.pos.y < g + 1.6 || (p.alive && this.ship?.alive && this.ship.inside(p.pos, 1.5))) {
+      this.emit('crash', p, p.pos.y >= g + 1.6 || g > 0.5);
       if (p.alive) {
         // Aufschlag gleich zeigen; das Ende des Flugs bestätigt der Gastgeber
         p.down = true;

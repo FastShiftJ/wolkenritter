@@ -32,7 +32,7 @@ WR.PARTS = ['wingL', 'wingR', 'engine', 'tail', 'hull'];
     set(type) {
       this.type = type; this.spec = WR.TYPES[type]; this.dmg = { wingL: 1, wingR: 1, engine: 1, tail: 1, hull: 1 };
       this.qS = 1e5; this.vs = Math.sqrt(2 * this.spec.m * 9.81 / (1.15 * this.spec.S * this.spec.clMax)); this.p = this.q = this.r = 0; this.alpha = this.beta = 0; this.G = 1; this.stall = 0; this.V = 100; this.alive = true; this.crewed = true; this.fire = 0; this.heat = 0; this.jam = false; this.boost = 1;
-      this.lastHitBy = null; this.lastHitT = -99; this.shotT = 0; this.gunIx = 0; this.assist = false; this.gen++; this.fuelTrail = 0; this.power = .9; this.broken = 0; this.hitDir = null; this.inCloud = 0;
+      this.lastHitBy = null; this.lastHitT = -99; this.shotT = 0; this.gunIx = 0; this.assist = false; this.gen++; this.fuelTrail = 0; this.power = .9; this.broken = 0; this.hitDir = null; this.inCloud = 0; this.gust = null; this.gustR = 0;
     }
     place(x, y, z, heading, speed) {
       this.pos.set(x, y, z); this.quat.setFromAxisAngle(tmp.set(0, 1, 0), heading); this.axes(); this.qS = .6 * speed * speed * this.spec.S; this.vel.copy(this.fwd).multiplyScalar(speed); this.V = speed; this.acc.set(0, 0, 0);
@@ -61,7 +61,7 @@ WR.PARTS = ['wingL', 'wingR', 'engine', 'tail', 'hull'];
       f.crossVectors(this.right, tmp); const fl = f.length() || 1; f.multiplyScalar(L / fl);
       f.addScaledVector(tmp, -D).addScaledVector(this.right, Y).addScaledVector(this.fwd, T).multiplyScalar(1 / s.m);
       this.G = WR.damp(this.G, f.dot(this.up) / 9.81, 12, dt);
-      f.y -= 9.81; this.acc.lerp(f, 1 - Math.exp(-6 * dt));
+      f.y -= 9.81; if (this.gust) f.add(this.gust); this.acc.lerp(f, 1 - Math.exp(-6 * dt));
       // Drehung: Ruder geben Anstellwinkel vor, die Maschine stabilisiert sich über die Luft
       const nMax = 8.2, aLim = Math.min(s.aS * (!this.assist ? 1.22 : this.isPlayer ? WR.lerp(1.16, .93, smooth(this.vs * 1.02, this.vs * 1.22, V)) : .93), Math.max(.02, this.alphaFor(nMax) * (qS * s.clMax / (s.m * 9.81) > nMax ? 1 : 9)));
       const trim = clamp(this.alphaFor(this.up.y), -.06, s.aS * .8), tf = tail > 0 ? .3 + .7 * tail : .1;
@@ -74,6 +74,7 @@ WR.PARTS = ['wingL', 'wingR', 'engine', 'tail', 'hull'];
       let pd = (c.ail * pMax * au - this.p) * 5.5 * Math.max(eff, .25) + clamp(asym * qS * .5 * arm / Ix, -16, 16) - be * 1.4 * eff - .35 * this.power * (1 - eff);
       if (tail <= 0) { const t = performance.now() * .001 + this.slot; qd1 += Math.sin(t * 2.3) * .9 - .35; rd += Math.sin(t * 1.7) * .7; }
       if (this.stall > .1) { const j = this.stall * 3.2; qd1 += (Math.random() - .5) * j; pd += (Math.random() - .5) * j * 2.2; }
+      if (this.gust) { pd += this.gustR * eff; qd1 += this.gustR * .22 * eff; }
       if (this.inCloud > .3) { pd += (Math.random() - .5) * 3; qd1 += (Math.random() - .5) * 1.1; }
       this.p = clamp(this.p + pd * dt, -5, 5); this.q = clamp(this.q + qd1 * dt, -2.5, 2.5); this.r = clamp(this.r + rd * dt, -2, 2);
       // angeschlagene Flügel brechen unter Last
