@@ -4,12 +4,13 @@
   const SIZE = 21000; // Kantenlänge der Karten für Tiefe und Wolkenschatten
   WR.MOODS = {
     tag: { name: 'Nachmittag', sun: [.62, .56, -.42], sunCol: '#ffedcf', k: 1.12, zen: '#1f74b8', hor: '#b9dde6', glow: '#ffdfae', amb: '#8fb4d6', deep: '#06475f', shal: '#2bb5ad', lit: '#fffaf0', shade: '#8398bd', mist: '#e9eef2' },
-    abend: { name: 'Abendlicht', sun: [-.72, .27, -.6], sunCol: '#ffc58a', k: 1.2, zen: '#35528f', hor: '#f3bf9a', glow: '#ff9a4a', amb: '#8d8fb8', deep: '#123a5a', shal: '#3f9a9c', lit: '#ffe3c0', shade: '#76709f', mist: '#ecd3c6' }
+    abend: { name: 'Abendlicht', sun: [-.72, .27, -.6], sunCol: '#ffc58a', k: 1.2, zen: '#35528f', hor: '#f3bf9a', glow: '#ff9a4a', amb: '#8d8fb8', deep: '#123a5a', shal: '#3f9a9c', lit: '#ffe3c0', shade: '#76709f', mist: '#ecd3c6' },
+    gewitter: { name: 'Gewitter', sun: [.5, .62, -.5], sunCol: '#c3d0d8', k: .62, zen: '#2a3a4b', hor: '#7f939b', glow: '#a9b8ae', amb: '#6d8496', deep: '#0b2b38', shal: '#2c6b70', lit: '#a3b1bd', shade: '#323f54', mist: '#75838f', si: 1.5, fog: 8200, storm: 1 }
   };
-  const U = WR.U = { uSun: { value: new V3 }, uSunCol: { value: C('#fff') }, uZen: { value: C('#fff') }, uHor: { value: C('#fff') }, uGlow: { value: C('#fff') }, uAmb: { value: C('#fff') }, uDeep: { value: C('#fff') }, uShal: { value: C('#fff') }, uLit: { value: C('#fff') }, uShade: { value: C('#fff') }, uMist: { value: C('#fff') }, uFog: { value: 1 / 12500 }, uWhite: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uMap: { value: null }, uCloudMap: { value: null } };
+  const U = WR.U = { uSun: { value: new V3 }, uSunCol: { value: C('#fff') }, uZen: { value: C('#fff') }, uHor: { value: C('#fff') }, uGlow: { value: C('#fff') }, uAmb: { value: C('#fff') }, uDeep: { value: C('#fff') }, uShal: { value: C('#fff') }, uLit: { value: C('#fff') }, uShade: { value: C('#fff') }, uMist: { value: C('#fff') }, uFog: { value: 1 / 12500 }, uWhite: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uMap: { value: null }, uCloudMap: { value: null }, uStorm: { value: 0 }, uFlash: { value: new T.Vector4(0, 1, 0, 0) } };
   const HEAD = WR.GL = `
-uniform vec3 uSun,uSunCol,uZen,uHor,uGlow,uAmb,uDeep,uShal,uLit,uShade,uMist; uniform float uFog,uWhite,uTime; uniform sampler2D uNoise,uMap,uCloudMap;
-vec3 sky(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.6));float s=max(dot(d,uSun),0.);return c+uGlow*(pow(s,5.)*.30*(1.-h)+pow(s,48.)*.35);}
+uniform vec3 uSun,uSunCol,uZen,uHor,uGlow,uAmb,uDeep,uShal,uLit,uShade,uMist; uniform float uFog,uWhite,uTime,uStorm; uniform vec4 uFlash; uniform sampler2D uNoise,uMap,uCloudMap;
+vec3 sky(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.6));float s=max(dot(d,uSun),0.);return c+uGlow*(pow(s,5.)*.30*(1.-h)+pow(s,48.)*.35)*(1.-uStorm*.8)+vec3(.62,.72,.95)*uFlash.w*(.16+.9*pow(max(dot(d,uFlash.xyz),0.),6.));}
 vec3 haze(vec3 c,vec3 wp){vec3 v=wp-cameraPosition;float d=length(v);v/=d;v.y=max(v.y,0.)*.5;float f=1.-exp(-pow(d*uFog,1.6));c=mix(c,sky(normalize(v)),f);return mix(c,uMist,1.-exp(-d*uWhite));}
 vec2 mapUv(vec3 p){return p.xz/${SIZE.toFixed(1)}+.5;}
 float cloudShade(vec3 p){return 1.-.5*texture2D(uCloudMap,mapUv(p+uSun*(-p.y/max(uSun.y,.15)))).r;}
@@ -44,17 +45,18 @@ float cloudShade(vec3 p){return 1.-.5*texture2D(uCloudMap,mapUv(p+uSun*(-p.y/max
     constructor(renderer, scene) { this.r = renderer; this.scene = scene; U.uNoise.value = noiseTexture(); this.group = new T.Group; scene.add(this.group); }
     basics() { U.uMap.value = mapTexture(); this.sky(); this.sea(); this.setMood('tag'); }
     setMood(m) {
-      const M = WR.MOODS[m] || WR.MOODS.tag; this.mood = m; U.uSun.value.fromArray(M.sun).normalize(); U.uSunCol.value.set(M.sunCol).multiplyScalar(M.k);
+      const M = WR.MOODS[m] || WR.MOODS.tag; this.mood = m; U.uStorm.value = M.storm || 0; U.uFlash.value.w = 0; U.uFog.value = 1 / (M.fog || 12500); U.uSun.value.fromArray(M.sun).normalize(); U.uSunCol.value.set(M.sunCol).multiplyScalar(M.k);
       for (const [k, v] of [['uZen', 'zen'], ['uHor', 'hor'], ['uGlow', 'glow'], ['uAmb', 'amb'], ['uDeep', 'deep'], ['uShal', 'shal'], ['uLit', 'lit'], ['uShade', 'shade'], ['uMist', 'mist']]) U[k].value.set(M[v]);
       U.uCloudMap.value?.dispose(); U.uCloudMap.value = cloudTexture(U.uSun.value); this.scene.fog = new T.Fog(C(M.hor), 0, U.uFog.value);
       if (!this.sun) { this.sun = new T.DirectionalLight('#fff', 3); this.hemi = new T.HemisphereLight('#fff', '#456', 1); this.scene.add(this.sun, this.sun.target, this.hemi); }
-      this.sun.color.set(M.sunCol); this.sun.intensity = m === 'abend' ? 3.4 : 3.1; this.hemi.color.set(M.hor); this.hemi.groundColor.set(M.deep); this.hemi.intensity = .55;
+      this.sun.color.set(M.sunCol); this.sun.intensity = M.si || (m === 'abend' ? 3.4 : 3.1); this.hemi.color.set(M.hor); this.hemi.groundColor.set(M.deep); this.hemi.intensity = .55;
       if (this.env) this.env.dispose(); const s = new T.Scene, pm = new T.PMREMGenerator(this.r); const dome = new T.Mesh(new T.SphereGeometry(50, 24, 16), this.envMat ||= mat('varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=n.y>0.?sky(n)+uSunCol*6.*pow(max(dot(n,uSun),0.),400.):mix(uHor,mix(uDeep,uShal,.2),smoothstep(0.,-.25,n.y));gl_FragColor=vec4(c,1.);}`, { side: T.BackSide })); s.add(dome); this.env = pm.fromScene(s, .02, .1, 100).texture; pm.dispose(); this.scene.environment = this.env; this.shadeTerrain();
     }
     sky() {
       const m = new T.Mesh(new T.SphereGeometry(100, 32, 20), mat('varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', `varying vec3 d;
-void main(){vec3 n=normalize(d);vec3 c=sky(n);float s=dot(n,uSun);c+=uSunCol*(smoothstep(.99965,.99985,s)*3.+pow(max(s,0.),900.)*.5);
- if(n.y>0.){vec2 q=n.xz/(n.y+.12);float a=texture2D(uNoise,q*vec2(.035,.11)+.0006*uTime).a,b=texture2D(uNoise,q*vec2(.12,.31)-.0009*uTime).b;float k=smoothstep(.52,.86,a*.75+b*.32)*smoothstep(.02,.22,n.y);c=mix(c,uLit*(.92+.3*pow(max(s,0.),6.)),k*.5);}
+void main(){vec3 n=normalize(d);vec3 c=sky(n);float s=dot(n,uSun);c+=uSunCol*(smoothstep(.99965,.99985,s)*3.+pow(max(s,0.),900.)*.5)*(1.-uStorm);
+ if(n.y>0.){vec2 q=n.xz/(n.y+.12);float a=texture2D(uNoise,q*vec2(.035,.11)+.0006*uTime).a,b=texture2D(uNoise,q*vec2(.12,.31)-.0009*uTime).b;float k=smoothstep(.52,.86,a*.75+b*.32)*smoothstep(.02,.22,n.y);c=mix(c,uLit*(.92+.3*pow(max(s,0.),6.)),k*.5*(1.-uStorm));
+  vec2 g=n.xz/(n.y+.3);float f=texture2D(uNoise,g*.09+vec2(.0021,.0013)*uTime).a*.62+texture2D(uNoise,g*.24-vec2(.0017,.0026)*uTime).b*.38;c=mix(c,mix(c*.55,c*1.35+.03,smoothstep(.34,.68,f)),uStorm*smoothstep(.0,.16,n.y));}
  float w=min(uWhite*260.,1.);c=mix(c,uMist*(1.+.12*pow(max(s,0.),3.)),w);gl_FragColor=vec4(c,1.);${TAIL}}`, { side: T.BackSide, depthWrite: false })); m.frustumCulled = false; m.renderOrder = -5; this.group.add(m);
     }
     sea() {
@@ -86,14 +88,15 @@ void main(){vec4 a=texture2D(uNoise,w.xz/43.),b=texture2D(uNoise,w.xz/310.),c=te
  vec2 q=w.xz/150.+(b.ba-.5)*.25;vec2 id=floor(q);float r=fract(sin(dot(id,vec2(12.98,78.2)))*43758.5);vec2 fq=abs(fract(q)-.5);float field=smoothstep(.10,.04,sl)*smoothstep(12.,26.,h)*smoothstep(150.,90.,h)*step(.35,r)*smoothstep(.5,.56,c.a+.06);
  vec3 crop=r<.55?vec3(.66,.55,.22):r<.75?vec3(.42,.47,.15):r<.88?vec3(.50,.33,.18):vec3(.25,.38,.13);crop*=.9+.18*step(.5,fract((r>.6?w.x:w.z)/14.))*nr;crop=mix(crop,wood*1.3,smoothstep(.46,.485,max(fq.x,fq.y)));
  vec3 k=mix(grass,wood,smoothstep(.45,.62,c.a*.7+b.a*.35)*smoothstep(520.,330.,h)*.9);k=mix(k,crop,field);k=mix(k,high,smoothstep(330.,620.,h));k=mix(k,rock,smoothstep(.17,.33,sl));k=mix(sand,k,smoothstep(3.,11.,h-sl*16.));k=mix(k*.55,k,smoothstep(-1.5,2.5,w.y));k*=.84+.4*a.b*nr+.16*(1.-nr);
- float cs=cloudShade(w),l=max(dot(N,uSun),0.)*s*cs;vec3 amb=uAmb*(.34+.2*N.y)+uGlow*.05;vec3 col=k*(uSunCol*l*1.55+amb);gl_FragColor=vec4(haze(col,w),1.);${TAIL}}`);
+ float cs=cloudShade(w),l=max(dot(N,uSun),0.)*s*cs;vec3 amb=uAmb*(.34+.2*N.y)+uGlow*.05+vec3(.5,.58,.75)*uFlash.w*.45;vec3 col=k*(uSunCol*l*1.55+amb);gl_FragColor=vec4(haze(col,w),1.);${TAIL}}`);
       const m = new T.Mesh(g, this.land); m.userData.I = I; I.mesh = m; this.group.add(m); (this.lands ||= []).push(m);
     }
+    flash(from, cam, k) { const F = U.uFlash.value, d = from.clone().sub(cam.position), l = d.length(); d.normalize(); F.set(d.x, d.y, d.z, Math.max(F.w, k * Math.min(1, 2600 / (l + 700)))); }
     shadeTerrain() { // Bergschatten einmal vorab berechnen
       const s = U.uSun.value; for (const m of this.lands || []) { const I = m.userData.I, S = m.geometry.attributes.shade, w = I.n + 1, st = I.cell * 1.5, hl = Math.hypot(s.x, s.z); for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const k = j * w + i; let v = 1; if (I.H[k] > -3) { let x = i, z = j, y = I.H[k] + 3; for (let q = 1; q < 22; q++) { x += s.x / hl * 1.5; z += s.z / hl * 1.5; y += s.y / hl * st; const X = x | 0, Z = z | 0; if (X < 0 || Z < 0 || X >= w || Z >= w || y > I.peak * 1.1) break; const o = I.H[Z * w + X] - y; if (o > 0) v = Math.min(v, 1 - Math.min(1, o / (st * .5))); } } S.array[k] = .12 + .88 * v; } S.needsUpdate = true; }
     }
     props() { // Bäume, Dörfer, Leuchttürme, Boote
-      const solid = this.solid = mat('varying vec3 w,n,k;attribute vec3 color;void main(){mat4 m=modelMatrix*instanceMatrix;vec4 p=m*vec4(position,1.);w=p.xyz;n=normalize(mat3(m)*normal);k=color;\n#ifdef USE_INSTANCING_COLOR\nk*=instanceColor;\n#endif\ngl_Position=projectionMatrix*viewMatrix*p;}', `varying vec3 w,n,k;void main(){vec3 N=normalize(n);float l=max(dot(N,uSun),0.)*cloudShade(w);vec3 c=k*(uSunCol*l*1.5+uAmb*(.42+.2*N.y));gl_FragColor=vec4(haze(c,w),1.);${TAIL}}`);
+      const solid = this.solid = mat('varying vec3 w,n,k;attribute vec3 color;void main(){mat4 m=modelMatrix*instanceMatrix;vec4 p=m*vec4(position,1.);w=p.xyz;n=normalize(mat3(m)*normal);k=color;\n#ifdef USE_INSTANCING_COLOR\nk*=instanceColor;\n#endif\ngl_Position=projectionMatrix*viewMatrix*p;}', `varying vec3 w,n,k;void main(){vec3 N=normalize(n);float l=max(dot(N,uSun),0.)*cloudShade(w);vec3 c=k*(uSunCol*l*1.5+uAmb*(.42+.2*N.y)+vec3(.5,.58,.75)*uFlash.w*.4);gl_FragColor=vec4(haze(c,w),1.);${TAIL}}`);
       const paint = (g, f) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new T.Color; for (let i = 0; i < p.count; i++) { c.set(typeof f === 'string' ? f : f(p.getX(i), p.getY(i), p.getZ(i))); c.toArray(a, i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
       const join = L => { const o = new T.BufferGeometry; for (const k of ['position', 'normal', 'color']) { const A = L.map(g => g.attributes[k].array), r = new Float32Array(A.reduce((s, a) => s + a.length, 0)); let q = 0; for (const a of A) { r.set(a, q); q += a.length; } o.setAttribute(k, new T.BufferAttribute(r, 3)); } return o; };
       const tree = join([paint(new T.ConeGeometry(5, 11, 6).translate(0, 8, 0), '#2c5a2b'), paint(new T.ConeGeometry(3.6, 9, 6).translate(0, 13.5, 0), '#386a30')]), bush = paint(new T.IcosahedronGeometry(5.6, 0).scale(1, .85, 1).translate(0, 4, 0), (x, y) => y > 4 ? '#5f8a35' : '#40682b');
@@ -128,18 +131,18 @@ void main(){vec2 c=floor(u*2.);seed=c.x+c.y*2.+1.;vec2 p=(fract(u*2.)*2.-1.)*1.0
     clouds() {
       const L = []; for (const c of WR.CLOUDS) for (const p of c.puffs) L.push(p); this.puffs = L; const n = L.length;
       const g = new T.InstancedBufferGeometry; g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.ca = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.cb = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.ca.setUsage(T.DynamicDrawUsage); this.cb.setUsage(T.DynamicDrawUsage); g.setAttribute('a', this.ca); g.setAttribute('b', this.cb); g.instanceCount = n; this.cg = g; this.order = Array.from({ length: n }, (_, i) => i); this.dist = new Float32Array(n);
-      const m = mat(HEAD + `attribute vec4 a,b;varying vec2 u;varying vec3 l;varying vec4 fg;varying float al,mac;
-void main(){vec3 v=a.xyz-cameraPosition;float d=length(v);vec3 f=v/d,r=normalize(cross(f,vec3(0.,1.,0.))+vec3(1e-4,0.,0.)),up=cross(r,f);float s=a.w*1.42,ro=b.w;al=smoothstep(.22,.95,d/s);
+      const m = mat(HEAD + `attribute vec4 a,b;varying vec2 u;varying vec3 l;varying vec4 fg;varying float al,mac,fl;
+void main(){vec3 v=a.xyz-cameraPosition;fl=pow(max(dot(normalize(v),uFlash.xyz),0.),10.);float d=length(v);vec3 f=v/d,r=normalize(cross(f,vec3(0.,1.,0.))+vec3(1e-4,0.,0.)),up=cross(r,f);float s=a.w*1.42,ro=b.w;al=smoothstep(.22,.95,d/s);
  vec2 q=position.xy,k=vec2(cos(ro),sin(ro));q=vec2(q.x*k.x-q.y*k.y,q.x*k.y+q.y*k.x);vec3 rr=r*k.x+up*k.y,uu=up*k.x-r*k.y;l=vec3(dot(uSun,rr),dot(uSun,uu),-dot(uSun,f));
  vec3 w=a.xyz+(r*q.x+up*q.y)*s-f*a.w*.35;vec3 nn=normalize(vec3(fract(b.x),fract(b.y),fract(b.z))*2.2-1.1);mac=dot(nn,uSun);float vi=floor(b.x);{vec3 z=f;z.y=max(z.y,0.)*.5;float F=1.-exp(-pow(d*uFog,1.6)),W=1.-exp(-d*uWhite);fg=vec4(mix(sky(normalize(z))*F,uMist,W),(1.-F)*(1.-W));}vec2 c=vec2(mod(vi,2.),floor(vi/2.));u=(position.xy*.49+.5+c)*.5;
- gl_Position=al<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`, `uniform sampler2D uPuff;varying vec2 u;varying vec3 l;varying vec4 fg;varying float al,mac;
+ gl_Position=al<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(w,1.);}`, `uniform sampler2D uPuff;varying vec2 u;varying vec3 l;varying vec4 fg;varying float al,mac,fl;
 void main(){vec4 t=texture2D(uPuff,u);float a=t.a*al;if(a<.012)discard;vec3 p=max(l,0.),m=max(-l,0.);float avg=(t.r+t.g+t.b)*.333;
  float L=p.x*t.r+m.x*t.g+p.y*t.b+m.y*(1.-t.b)*.35+p.z*(.30+.75*avg)+m.z*(.34+.34*t.b+.3*(1.-t.a));L=L*(.72+.42*mac)+.10*mac;L=smoothstep(.02,1.02,L*1.12);
- vec3 c=mix(uShade*(.70+.45*t.b),uLit*min(uSunCol,vec3(1.15)),L);c+=uGlow*m.z*(1.-t.a)*.22;gl_FragColor=vec4(c*fg.a+fg.rgb,a);${TAIL}}`, { uniforms: { uPuff: { value: this.puffTex } }, transparent: true, depthWrite: false });
+ vec3 c=mix(uShade*(.70+.45*t.b),uLit*min(uSunCol,vec3(1.15)),L);c+=uGlow*m.z*(1.-t.a)*.22;c+=vec3(.6,.7,.95)*uFlash.w*(.18+.5*fl)*(.4+.6*t.b);gl_FragColor=vec4(c*fg.a+fg.rgb,a);${TAIL}}`, { uniforms: { uPuff: { value: this.puffTex } }, transparent: true, depthWrite: false });
       this.cm = new T.Mesh(g, m); this.cm.frustumCulled = false; this.cm.renderOrder = 5; this.group.add(this.cm); this.tick = 0; this.sorted = new V3(1e9, 0, 0);
     }
     update(cam, time, dt, q) {
-      const c = cam.position; U.uTime.value = time; this.water.position.set(c.x, 0, c.z); const k = WR.cloudAt(c); U.uWhite.value = WR.damp(U.uWhite.value, k * k * .0135, 5, dt); this.scene.fog.near = U.uWhite.value; this.inside = k;
+      const F = U.uFlash.value; if (F.w > .002) { F.w *= Math.exp(-7.5 * dt); if (F.w > .1 && Math.random() < dt * 9) F.w = Math.min(1, F.w * 1.9); } else F.w = 0; this.hemi.intensity = .55 + F.w * 2.4; const c = cam.position; U.uTime.value = time; this.water.position.set(c.x, 0, c.z); const k = WR.cloudAt(c); U.uWhite.value = WR.damp(U.uWhite.value, k * k * .0135, 5, dt); this.scene.fog.near = U.uWhite.value; this.inside = k;
       if (this.sorted.distanceToSquared(c) > 1600) { // Wolkenballen von hinten nach vorn sortieren
         this.sorted.copy(c); const P = this.puffs, D = this.dist, O = this.order; for (let i = 0; i < P.length; i++) { const p = P[i]; D[i] = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; } O.sort((x, y) => D[y] - D[x]);
         const A = this.ca.array, B = this.cb.array, e = v => clamp(v / 2.2 + .5, .01, .99); for (let i = 0; i < O.length; i++) { const p = P[O[i]], j = i * 4; A[j] = p.x; A[j + 1] = p.y; A[j + 2] = p.z; A[j + 3] = p.s; B[j] = p.v + e(p.nx); B[j + 1] = e(p.ny); B[j + 2] = e(p.nz); B[j + 3] = p.rot; } this.ca.needsUpdate = this.cb.needsUpdate = true;

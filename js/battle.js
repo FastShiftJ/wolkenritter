@@ -39,7 +39,9 @@
     spawnShip(p, first) {
       const S = this.ship, i = p.slot % 5;
       if (p.team) { a.set(first ? (i - 2) * 75 : rand(-6, 6), first ? 70 + i % 2 * 40 : -56, first ? -40 + i * 40 : 30).applyQuaternion(S.quat).add(S.pos); p.place(a.x, a.y, a.z, Math.atan2(-S.fwd.x, -S.fwd.z), p.spec.vmax * .75); return; }
-      if (first) return; const w = rand(0, 6.283), x = S.pos.x + Math.cos(w) * 2300, z = S.pos.z + Math.sin(w) * 2300, y = Math.max(S.pos.y + rand(100, 450), WR.surfaceAt(x, z) + 450); p.place(x, y, z, Math.atan2(x - S.pos.x, z - S.pos.z), p.spec.vmax * .85);
+      // Startplatz mit freier Sicht auf das Luftschiff: erst Richtung probieren, dann nebeneinander aufreihen
+      const y = S.pos.y + 260, R = first ? 2500 : 2200; let w = first ? 1.35 : rand(0, 6.283); for (let k = 0; k < 24; k++, w += .262) { a.set(S.pos.x + Math.cos(w) * R, y, S.pos.z + Math.sin(w) * R); if (WR.surfaceAt(a.x, a.z) < y - 350 && WR.cloudBetween(a, S.pos) < 60 && WR.sees(a, S.pos) && !WR.cloudAt(a)) break; }
+      const side = first ? [0, -140, 140, -280, 280][i] : 0; p.place(a.x - Math.sin(w) * side + Math.cos(w) * Math.abs(side) * .7, y + (first ? i % 2 * 40 : rand(-60, 200)), a.z + Math.cos(w) * side + Math.sin(w) * Math.abs(side) * .7, Math.atan2(Math.cos(w), Math.sin(w)), p.spec.vmax * .85);
     }
     respawnPlane(p, type) { p.set(type || this.kind(p.slot + (Math.random() * 5 | 0))); this.spawn(p, false); this.emit('spawn', p); }
     radio(p, text, prio) { if (p.isPlayer) return; if (this.t - this.lastRadio[p.team] < (prio ? 1.2 : 4)) return; this.lastRadio[p.team] = this.t; this.emit('radio', p, text); }

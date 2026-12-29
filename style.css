@@ -74,3 +74,21 @@ input[type=text]{font:inherit;color:var(--ink);background:var(--deep);border:2px
 #mList{list-style:none}#mList li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line)}#mList li:last-child{border-bottom:1px solid var(--line)}#mList .me b{color:var(--or)}#mList span{font-weight:400;color:#d5e8e8;flex:1}#mList i{font-style:normal;color:var(--fr)}#mList .t1{color:var(--foe)}#mModeText{margin-top:6px;font-size:15px;color:#d5e8e8}
 .seg button:disabled{cursor:default;opacity:.55}.seg button[aria-pressed=true]:disabled{opacity:1}#rTab .hu{color:var(--ink);font-weight:700}
 #party{background:#08262e}
+
+/* Tagesaufgabe, Hangar, Meldungen */
+#menu header #daily{font-size:17px;font-weight:400;margin-top:12px}#daily b{color:var(--ink)}
+.two.eq{grid-template-columns:1fr 1fr}.hint{font-weight:400;font-size:15px;line-height:1.4;color:#d5e8e8;margin-top:8px}
+h3{margin:0;font-size:20px;font-weight:700}h3 span{font-weight:400;color:#a9d3d8;font-size:16px;margin-left:6px}
+#hDay{background:var(--deep);border-radius:10px;padding:12px 14px;display:grid;gap:8px}#hDay b{font-size:18px}#hDay span{font-weight:400;font-size:15px;color:#d5e8e8}#hDay i{display:block;height:8px;border-radius:4px;background:#0006;overflow:hidden}#hDay u{display:block;height:100%;background:var(--or)}
+#paints{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#paints button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px;min-height:58px;border-radius:9px;background:var(--deep);line-height:1.15}#paints i{flex:none;width:44px;height:36px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff40}#paints small{display:block;font-weight:400;font-size:14px;color:#a9d3d8;margin-top:2px}#paints button:disabled{cursor:default}#paints button:disabled i{filter:saturate(.35) brightness(.6)}#paints button:disabled span{color:#c5d6d8}
+#goals{list-style:none;padding:0}#goals li{padding:8px 0 8px 32px;border-top:1px solid var(--line);position:relative}#goals li:last-child{border-bottom:1px solid var(--line)}#goals li:before{content:"";position:absolute;left:3px;top:12px;width:15px;height:15px;border-radius:50%;border:2px solid #fff6e65c}#goals .ok:before{background:var(--or);border-color:var(--or)}#goals .ok b{color:var(--or)}#goals span{display:block;font-weight:400;font-size:15px;color:#d5e8e8}
+#hangar{background:#08262e}#rDay{font-weight:400;color:#d5e8e8}#rDay:empty{display:none}
+#toast{position:absolute;z-index:9;left:50%;top:92px;transform:translate(-50%,-24px);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;background:var(--or);color:#2a1000;border-radius:10px;padding:9px 18px;max-width:min(440px,86vw);text-align:center;font-weight:400}#toast b{display:block;font-size:18px;font-weight:700}#toast.on{opacity:1;transform:translate(-50%,0)}
+#boss{display:none;font-style:normal;font-size:14px;font-weight:400;margin-top:5px;line-height:1.1}
+#score.schiff b{display:none}#score.schiff{padding:7px 14px}#score.schiff #boss{display:block}#score.schiff i{height:9px}#score.schiff #b0{background:var(--foe)}#score.schiff div{width:clamp(150px,26vw,300px)}
+.cine #dash,.cine #touch,.cine #keys,.cine #radar,.cine #score,.cine #note,.cine #kc,.cine #radio,.cine #feed{display:none!important}.cine #game:before,.cine #game:after{content:"";position:absolute;left:0;right:0;height:9vh;background:#04171d}.cine #game:before{top:0}.cine #game:after{bottom:0}
+.seg button{padding-inline:4px}.two.eq .seg button{font-size:15px}
+#result:not([hidden])~#toast{top:auto;bottom:20px}
+.seg button{flex:1 1 auto}
+@media(max-width:640px),(max-height:560px){#act{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#act .go{grid-column:1/-1;font-size:22px;padding:10px;min-height:52px}#act .sec{padding:6px 4px;font-size:15px;line-height:1.15}.two.eq{gap:10px}}
+@media(max-height:560px) and (min-width:641px){#act{grid-template-columns:1.4fr 1fr 1fr 1.3fr}#act .go{grid-column:auto}#dock .hint{display:none}#menu header #daily{margin-top:4px}.touch #dash{zoom:.74}.touch #score.schiff~#keys{top:88px}#toast{top:12px}}

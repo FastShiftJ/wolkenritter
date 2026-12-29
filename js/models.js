@@ -32,6 +32,8 @@
   const cyl = (a, b, h, n = 10) => new T.CylinderGeometry(a, b, h, n), rodM = (a, b) => { const d = new V3().subVectors(b, a); return new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.clone().normalize()), new V3(1, d.length(), 1)); };
   const rod = (G, a, b, r, col, z = 1) => G.add(cyl(r, r, 1, 7), col, rodM(new V3(...a), new V3(...b)).multiply(new T.Matrix4().makeScale(1, 1, z)));
 
+  WR.geo = { Geo, move, body, wing, cyl, rod };
+
   // Bauanweisungen. Flügel als Stationen, Innen- und Außenteil (ab Bruchstelle)
   const SPEC = {
     segler: {
@@ -64,11 +66,11 @@
     disc: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 6, 64, 64, 63); r.addColorStop(0, 'rgba(40,40,45,.55)'); r.addColorStop(.75, 'rgba(60,60,66,.26)'); r.addColorStop(.86, 'rgba(255,200,110,.5)'); r.addColorStop(.95, 'rgba(255,200,110,.4)'); r.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: T.DoubleSide, opacity: .75 }); })()
   };
 
-  function parts(type, team) {
-    const key = type + team; if (cache[key]) return cache[key]; const S = SPEC[type], K = TEAM[team], o = {}; const F = new Geo, last = S.fus[S.fus.length - 1][0], first = S.fus[0][0];
+  function parts(type, team, skin = '') {
+    if (!Object.hasOwn(WR.PAINTS, skin)) skin = ''; const key = type + team + skin; if (cache[key]) return cache[key]; const S = SPEC[type], K = skin ? WR.PAINTS[skin].col : TEAM[team], o = {}; const F = new Geo, last = S.fus[S.fus.length - 1][0], first = S.fus[0][0];
     const len = last - first, seam = type === 'segler' ? -1.95 : type === 'hecht' ? -1.3 : -2.6, nose = type === 'hecht' ? -3.25 : first + .55;
     const sec = z => { let i = 0; while (i < S.fus.length - 2 && S.fus[i + 1][0] < z) i++; const a = S.fus[i], b = S.fus[i + 1], t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return [lerp3(a[2], b[2], t), lerp3(a[3], b[3], t)]; }, lerp3 = WR.lerp;
-    F.add(body(S.fus, 28, 5), (x, y, z) => { const [h, yc] = sec(z), r = (y - yc) / Math.max(h, .01); if (z < nose) return K.acc; if (z > last - len * .27 && z < last - len * .27 + .42) return K.acc; if (type === 'hecht' && z < -.6 && r > .62) return K.dark; if (Math.abs(z - seam) < .07) return K.dark; if (r < -.42) return K.belly; if (r < -.12 && z > seam) return K.dark; return K.base; });
+    F.add(body(S.fus, 28, 5), (x, y, z) => { const [h, yc] = sec(z), r = (y - yc) / Math.max(h, .01); if (z < nose) return K.acc; if (z > last - len * .27 && z < last - len * .27 + .42) return K.acc; if (type === 'hecht' && z < -.6 && r > .62) return K.dark; if (Math.abs(z - seam) < .07) return K.dark; if (r < -.42) return K.belly; if (r < -.12 && z > seam) return K.dark; if (K.band && z > seam && Math.floor((z - seam) / (len * .075)) % 2) return K.band; return K.base; });
     if (S.radial) { const [r, z] = S.radial; F.add(cyl(r * .9, r * .9, .1, 24), '#1b1c1f', move(0, 0, z + .16, Math.PI / 2)); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; F.add(cyl(r * .14, r * .14, r * .52, 8), '#7d7a74', move(Math.cos(a) * r * .55, Math.sin(a) * r * .55, z + .1, 0, 0, a - Math.PI / 2)); } F.add(new T.SphereGeometry(r * .3, 12, 8), '#5c5f63', move(0, 0, z + .08)); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) F.add(cyl(.07, .07, .45, 7), '#6e4a35', move(s * r * .86, -.32 - i * .13, z + 1.35 + i * .05, 1.35, 0, 0)); }
     if (S.ex) for (const s of [-1, 1]) for (const [x, y, z] of S.ex) F.add(cyl(.055, .075, .32, 7), '#7a5038', move(s * x, y, z, 1.1, 0, s * .5));
     if (S.scoop) { const [x, y, z, a, b, l] = S.scoop; F.add(body([[z - l / 2, a, b, y], [z - l / 4, a * 1.05, b * 1.1, y], [z + l / 2, a * .5, b * .3, y + b * .7]], 14, 3), K.belly); F.add(new T.SphereGeometry(1, 10, 6), '#17181a', move(x, y, z - l / 2, 0, 0, 0, [a * .82, b * .82, .06])); }
@@ -96,8 +98,8 @@
   }
 
   WR.Model = class {
-    constructor(type, team) {
-      const M = materials(), o = parts(type, team), g = this.g = new T.Group; this.type = type; this.team = team; this.M = M; const mesh = (geo, mt, par = g) => { const m = new T.Mesh(geo, mt); m.castShadow = mt !== M.glass && mt !== M.disc; m.receiveShadow = true; par.add(m); return m; };
+    constructor(type, team, paint) {
+      const M = materials(), o = parts(type, team, paint), g = this.g = new T.Group; this.type = type; this.team = team; this.M = M; const mesh = (geo, mt, par = g) => { const m = new T.Mesh(geo, mt); m.castShadow = mt !== M.glass && mt !== M.disc; m.receiveShadow = true; par.add(m); return m; };
       this.fus = mesh(o.fus, M.body[0]); this.pilot = mesh(o.pilot, M.body[0]); this.tail = mesh(o.tail, M.body[0]); this.fine = [this.pilot]; this.wings = {};
       for (const k of ['L', 'R']) { const w = new T.Group; g.add(w); const m = mesh(o[k].geo, M.body[0], w); const a = o[k].ail.map(q => { const x = mesh(q.g, M.body[0], w); x.position.copy(q.o); x.userData.ax = q.ax; return x; }); const d = mesh(o[k].decal, M.decal[team], w); d.castShadow = false; this.fine.push(d); this.wings[k] = { g: w, m, a }; }
       this.elev = mesh(o.elev.g, M.body[0]); this.elev.position.copy(o.elev.o); this.ruds = o.rud.at.map(p => { const m = mesh(o.rud.g, M.body[0]); m.position.copy(p); return m; }); this.prop = mesh(o.prop, M.body[0]); this.prop.position.z = o.propZ; this.disc = mesh(o.disc, M.disc); this.disc.castShadow = this.disc.receiveShadow = false; this.disc.renderOrder = 3; this.glass = mesh(o.glass, M.glass); this.glass.renderOrder = 2; this.glass.receiveShadow = false; this.fine.push(this.glass); this.S = o.S; this.spin = 0; this.c = [0, 0, 0]; const t = o.S.wings[0].out; this.tip = t[t.length - 1];

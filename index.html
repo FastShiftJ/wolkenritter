@@ -15,7 +15,7 @@
 
 <div id="game" hidden>
   <canvas id="radar" width="320" height="320" aria-label="Radar"></canvas>
-  <div id="score"><b id="s0">0</b><div><span id="clock">8:00</span><i><u id="b0"></u><u id="b1"></u></i></div><b id="s1">0</b></div>
+  <div id="score"><b id="s0">0</b><div><span id="clock">8:00</span><i><u id="b0"></u><u id="b1"></u></i><em id="boss"></em></div><b id="s1">0</b></div>
   <button id="bPause" class="ico" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   <ol id="feed"></ol>
   <div id="kc" hidden><span></span></div>
@@ -42,15 +42,15 @@
 </div>
 
 <main id="menu">
-  <header><h1>Wolkenritter</h1><p>Fast-Shift_J Studios</p></header>
+  <header><h1>Wolkenritter</h1><p>Fast-Shift_J Studios</p><p id="daily"></p></header>
   <div id="loading"><p id="ldTxt">Das Spiel wird geladen …</p><i><u id="ldBar"></u></i></div>
   <section id="dock">
     <fieldset id="fPlane"><legend>Flugzeug</legend><div id="planes"></div><div id="info"><p id="pText"></p><dl id="bars"></dl></div></fieldset>
     <div id="opts">
-      <fieldset><legend>Steuerung</legend><div class="seg" id="oMode"></div><p id="modeText"></p></fieldset>
-      <div class="two"><fieldset><legend>Gegner</legend><div class="seg" id="oLevel"></div></fieldset><fieldset><legend>Licht</legend><div class="seg" id="oMood"></div></fieldset></div>
+      <div class="two eq"><fieldset><legend>Einsatz</legend><div class="seg" id="oTask"></div><p id="taskText" class="hint"></p></fieldset><fieldset><legend>Steuerung</legend><div class="seg" id="oMode"></div><p id="modeText" class="hint"></p></fieldset></div>
+      <div class="two eq"><fieldset><legend>Gegner</legend><div class="seg" id="oLevel"></div></fieldset><fieldset><legend>Wetter</legend><div class="seg" id="oMood"></div></fieldset></div>
     </div>
-    <div id="act"><button id="start" class="go">Abheben</button><button id="bMulti" class="sec">Mehrspieler</button><button id="bHelp" class="sec">Steuerung &amp; Einstellungen</button></div>
+    <div id="act"><button id="start" class="go">Abheben</button><button id="bMulti" class="sec">Mehrspieler</button><button id="bHangar" class="sec">Hangar &amp; Erfolge</button><button id="bHelp" class="sec">Steuerung &amp; Einstellungen</button></div>
   </section>
 </main>
 
@@ -78,26 +78,40 @@
   </div>
   <div id="mRoom" class="cols" hidden>
     <div><div class="code"><span>Raumcode</span><b id="mRoomCode"></b></div><button id="mLink" class="sec">Einladungslink teilen</button><ol id="mList"></ol><p id="mFree"></p></div>
-    <div><fieldset><legend>Dein Flugzeug</legend><div id="mPlanes"></div></fieldset><fieldset><legend>Spielart</legend><div class="seg" id="mMode"></div><p id="mModeText"></p></fieldset><fieldset><legend>KI-Piloten</legend><div class="seg" id="mLevel"></div></fieldset><fieldset><legend>Licht</legend><div class="seg" id="mMood"></div></fieldset></div>
+    <div><fieldset><legend>Dein Flugzeug</legend><div id="mPlanes"></div></fieldset><fieldset><legend>Spielart</legend><div class="seg" id="mMode"></div><p id="mModeText"></p></fieldset><fieldset><legend>KI-Piloten</legend><div class="seg" id="mLevel"></div></fieldset><fieldset><legend>Wetter</legend><div class="seg" id="mMood"></div></fieldset></div>
   </div>
   <div class="btns"><button id="mStart" class="go" hidden></button><button id="mBack" class="sec">Zurück</button></div>
 </div></div>
 
+<div id="hangar" class="sheet" hidden role="dialog" aria-labelledby="hTitle"><div>
+  <h2 id="hTitle">Hangar</h2>
+  <div class="cols">
+    <div><h3>Tagesaufgabe</h3><div id="hDay"></div><h3>Lackierung</h3><div id="paints"></div></div>
+    <div><h3>Erfolge <span id="hCount"></span></h3><ol id="goals"></ol><p class="hint">Aufgaben und Erfolge zählen, wenn du allein fliegst. Deine Lackierung sehen auch die anderen im Mehrspieler.</p></div>
+  </div>
+  <div class="btns"><button id="hGo" class="go">Fertig</button></div>
+</div></div>
+
 <div id="result" class="sheet" hidden role="dialog" aria-labelledby="rTitle"><div>
-  <h2 id="rTitle"></h2><p id="rText"></p>
+  <h2 id="rTitle"></h2><p id="rText"></p><p id="rDay"></p>
   <div class="cols" id="rTab"></div>
   <div class="btns"><button id="rGo" class="go">Noch ein Gefecht</button><button id="rMenu" class="sec">Hauptmenü</button></div>
 </div></div>
+
+<div id="toast" role="status"></div>
 
 <script src="js/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/world.js"></script>
 <script src="js/flight.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/ship.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/models.js"></script>
+<script src="js/shipmodel.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/hud.js"></script>
