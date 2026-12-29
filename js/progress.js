@@ -47,7 +47,8 @@
   const day = (d = new Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   const num = v => Number.isFinite(v) && v > 0 ? v : 0;
   WR.Progress = class {
-    constructor(store = window.localStorage) {
+    constructor(store) {
+      if (!store) try { store = window.localStorage; } catch (e) { /* gesperrt: dann ohne Sichern */ }
       this.store = store; this.listeners = []; let d = {}; try { d = JSON.parse(store.getItem(KEY) || '{}') || {}; } catch (e) { } const s = d.sum || {}, t = d.today || {};
       this.sum = { kills: num(s.kills), chutes: num(s.chutes), days: num(s.days), segler: num(s.segler), hecht: num(s.hecht), keiler: num(s.keiler) }; this.done = {}; for (const k in WR.GOALS) if (d.done && d.done[k]) this.done[k] = 1; this.today = { day: t.day | 0, n: num(t.n), ok: !!t.ok }; this.daily();
     }

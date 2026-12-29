@@ -68,7 +68,8 @@ each = () => { const p = B.player; if (!p.alive || p.down) return; p.pos.copy(mo
 run(2);
 check(S.parts[motor.i].hp < S.parts[motor.i].max * 0.95, 'Treffer eines Mitspielers schaden dem Motor');
 check(Math.abs(S.parts[motor.i].hp - motor.hp) < 40, 'gleicher Zustand auf beiden Geräten');
-check(saw('shot', (p) => p === C) > 5 && saw('flak') >= 0, 'Mitspieler sieht die Türme feuern');
+for (let i = 0; i < 6 && saw('shot', (p) => p === C) <= 5; i++) run(2); // Feuerpausen der Türme abwarten
+check(saw('shot', (p) => p === C) > 5, 'Mitspieler sieht die Türme feuern');
 each = () => { B.player.ctl.fire = false; };
 const k0 = S.parts.find((p) => p.kind === 'kessel');
 B.tell('ship', k0.i, 5, [0, 0, 0]); B.tell('ship', 99, 5, [0, 0, 0]); B.tell('ship', 'x'); B.tell('ship', motor.i, 1e9, [0, 0, 0]);

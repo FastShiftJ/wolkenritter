@@ -12,7 +12,7 @@
   PARTS.push({ kind: 'turm', at: [0, -41, -26], n: [0, -1, 0] });
   for (const z of [-22, 44]) for (const s of [-1, 1]) PARTS.push({ kind: 'motor', at: [s * 43, -11, z], n: [s, -.2, 0] });
   for (const z of [-74, -3]) for (const s of [-1, 1]) PARTS.push({ kind: 'kessel', at: [s * girth(z) * .985, 4, z], n: [s, .15, 0] });
-  const KIND = { turm: { name: 'Geschützturm', hp: 80, r: 5.4, b: 9 }, motor: { name: 'Motor', hp: 210, r: 7.6, b: 14 }, kessel: { name: 'Kessel', hp: 260, r: 8.2, b: 14 } };
+  const KIND = { turm: { name: 'Geschützturm', hp: 80, r: 5.4, b: 9 }, motor: { name: 'Motor', hp: 200, r: 7.6, b: 14 }, kessel: { name: 'Kessel', hp: 230, r: 8.2, b: 14 } };
   WR.SHIP = { name: 'Donnerwal', L, R, girth, PARTS, KIND, SLOT: 10, PART: 20, FALL: 11.5, BREAK: 6.5 };
 
   WR.Ship = class {
