@@ -76,7 +76,7 @@ await until(clients[0], () => WR.G.party.options.mode === 'gegen', 'Spielart kom
 const side = await clients[0].evaluate(() => WR.G.party.me.side);
 await clients[0].click('#mList button');
 await until(host, ([id, was]) => WR.G.party.players.find((p) => p.id === id).side === 1 - was, 'Seitenwechsel kommt beim Gastgeber an', [id0, side]);
-if (side === 1) { await clients[0].click('#mList button'); await until(host, (id) => WR.G.party.players.find((p) => p.id === id).side === 1, 'und wieder zurück', id0); }
+if (side === 1) { await until(clients[0], () => WR.G.party.me.side === 0, 'und ist beim Mitspieler zu sehen'); await clients[0].click('#mList button'); await until(host, (id) => WR.G.party.players.find((p) => p.id === id).side === 1, 'und wieder zurück', id0); }
 await snap(host, 'lobby');
 await snap(clients[0], 'lobby_gast');
 
